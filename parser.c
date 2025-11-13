@@ -1,69 +1,107 @@
 #include <stdio.h>
+#include <string.h>
+#include <math.h>
 
+double parseExpression();
+double parseProduct();
+double parseFactor();
+double parseNumber();
 
-int parseSum();
-int parseProduct();
-int parseFactor();
-int parseNumber();
+char *x;
 
-
-char * x;
-
-int parseProduct() {
-    int fac1 = parseFactor();
-    while (*x == '*') {
-        ++x;
-        int fac2 = parseFactor();
+double parseProduct() {
+    double fac1 = parseFactor();
+    while (*x == '*' || *x == '/') {
+    char op = *x;
+    ++x;
+    double fac2 = parseFactor();
+    if (op == '*')
         fac1 = fac1 * fac2;
+    else
+        fac1 = fac1 / fac2;
     }
     return fac1;
 }
 
-int parseSum() {
-    int pro1 = parseProduct();
-    while (*x == '+') {
+double parseExpression() {
+    double value = parseProduct();
+    while (*x == '+' || *x == '-') {
+        char op = *x;
         ++x;
-        int pro2 = parseProduct();
-        pro1 = pro1 + pro2;
+        double next = parseProduct();
+        if (op == '+')
+            value += next;
+        else
+            value -= next;
     }
-    return pro1;
+    return value;
 }
 
-int parseSub() {
-    int pro1 = parseProduct();
-    while (*x == '-') {
-        ++x;
-        int pro2 = parseProduct();
-        pro1 = pro1 - pro2;
-    }
-    return pro1;
-}
+double parseFactor(){
 
-int parseFactor() {
-    if (*x >= '0' && *x <= '9'){
+    if(strncmp(x, "sin", 3) == 0) {
+        x+=3;
+        if (*x == '(') ++x;
+        double val = parseExpression();
+        if (*x = ')') ++x;
+        return sin(val);
+    }
+    if(strncmp(x, "cos", 3) == 0) {
+        x+=3;
+        if (*x == '(') ++x;
+        double val = parseExpression();
+        if (*x = ')') ++x;
+        return cos(val);
+    }
+    if(strncmp(x, "tan", 3) == 0) {
+        x+=3;
+        if (*x == '(') ++x;
+        double val = parseExpression();
+        if (*x == ')') ++x;
+        return tan(val);
+    }
+    if(strncmp(x, "sqrt", 3) == 0) {
+        x+=4;
+        if (*x == '(') ++x;
+        double val = parseExpression();
+        if (*x == ')') ++x;
+        return sqrt(val);
+    }
+
+    if (*x >= '0' && *x <= '9') {
         return parseNumber();
-    }
-    else if (*x == '(') {
+    } else if (*x == '(') {
         ++x;
-        int sum = parseSub();
-        ++x;
-        return sum;
-    }
-    else {
-        printf("Unexpected character: %c", *x);
+        double val = parseExpression();
+        if (*x == ')') ++x;
+        return val;
+    } else {
+        printf("Unexpected character: %c\n", *x);
+        return 0.0;
     }
 }
 
-int parseNumber() {
-    
-    int number = 0;
+double parseNumber() {
+    double number = 0.0;
+
+    // integer part
     while (*x >= '0' && *x <= '9') {
-        number = number * 10;
-        number = number + *x - '0';
+        number = number * 10.0 + (*x - '0');
         ++x;
     }
-    return number;
 
+    // fractional part
+    if (*x == '.') {
+        ++x;
+        double weight = 0.1;
+        while (*x >= '0' && *x <= '9') {
+            number += (*x - '0') * weight;
+            weight /= 10.0;
+            ++x;
+        }
+    }
+
+    return number;
 }
 
 int main() {
@@ -71,6 +109,9 @@ int main() {
     printf("Enter an expression: ");
     scanf("%99s", input);
     x = input;
-    int result = parseSub();
-    printf("Result = %d", result);
+
+    double result = parseExpression();
+    printf("Result = %g\n", result);
+
+    return 0;
 }

@@ -1,7 +1,6 @@
 #include <gtk/gtk.h>
 
-// C Scientific Calculator without parser
-// Using input with buttons, and with input field using completions to avoid parsing
+
 
 static GtkWidget *entry;
 

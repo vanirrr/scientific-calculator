@@ -68,4 +68,3 @@ double fabs(double x) {
     }
 }
 
-double fexp(double x) { return exp(x); }

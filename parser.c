@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
-#include <math.h>
+
 #include "mfuncs.h"
 
 char *x;
@@ -113,13 +113,29 @@ double parseFactor() {
         val = fln(parseExpression());
         if (*x++ != ')') { printf("Error: expected ')'\n"); return NAN; }
     }
+    else if (strncmp(x, "exp", 3) == 0) {
+    x += 3;
+    skipWhitespace();
+
+    if (*x != '(') {
+        printf("Error: expected '(' after exp\n");
+        return NAN;
+    }
+    x++; 
+
+    val = parseExpression();
+
+    if (*x != ')') {
+        printf("Error: expected ')'\n");
+        return NAN;
+    }
+    x++; 
+
+    val = fexp(val);
+}
     else if (strncmp(x, "pi", 2) == 0) {
         x += 2;
         val = 3.141592653589793;
-    }
-    else if (*x == 'e') {
-        ++x;
-        val = 2.718281828459045;
     }
     else if (isdigit(*x)) {
         val = parseNumber();

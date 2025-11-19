@@ -49,7 +49,7 @@ double ftan(double x) {
 }
 
 
-double fnsqrt(double x) { return sqrt(x); }
+double fnsqrt(double x) { return fpow(x, 1/2); }
 
 double flog(double x) { return log10(x); }
 

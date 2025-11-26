@@ -49,7 +49,22 @@ double ftan(double x) {
 }
 
 
-double fnsqrt(double x) { return fpow(x, 1/2); }
+double fnsqrt(double x) {
+    if (x < 0.0) {
+        return -1.0;
+    }
+    if (x == 0.0) {
+        return 0.0;
+    }
+
+    double guess = x > 1.0 ? x : 1.0;
+
+    for (int i = 0; i < 20; i++) {
+        guess = 0.5 * (guess + x / guess);
+    }
+
+    return guess;
+}
 
 double flog(double x) { return log10(x); }
 
@@ -57,7 +72,19 @@ double fln(double x) { return log(x); }
 
 double fexp(double x) { return fexp(x); }
 
-double fpow(double base, double exponent) { return pow(base, exponent); }
+double fpow(double base, double exponent) {
+
+    double x = base;
+
+    for (int i = 1 ; i < exponent ; i++) {
+        
+        x = x*x;
+    
+    }
+
+    return x;
+
+}
 
 double fabs(double x) {
     if (x < 0) {

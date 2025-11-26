@@ -26,7 +26,7 @@ double parseExpression() {
         double next = parseProduct();
         value = (op == '+') ? value + next : value - next;
         skipWhitespace();
-    }
+    } 
     return value;
 }
 

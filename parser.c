@@ -71,7 +71,29 @@ double parseFactor() {
 
     double val = 0.0;
 
-    if (strncmp(x, "sqrt", 4) == 0) {
+    if (strncmp(x, "arcsin", 6) == 0) {
+        x += 6;
+        skipWhitespace();
+        if (*x++ != '(') { printf("Error: expected '(' after arcsin\n"); return NAN; }
+        val = farcsin(parseExpression());
+        if (*x++ != ')') { printf("Error: expected ')'\n"); return NAN; }
+    }
+    else if (strncmp(x, "arccos", 6) == 0) {
+        x += 6;
+        skipWhitespace();
+        if (*x++ != '(') { printf("Error: expected '(' after arccos\n"); return NAN; }
+        val = farccos(parseExpression());
+        if (*x++ != ')') { printf("Error: expected ')'\n"); return NAN; }
+    }
+    else if (strncmp(x, "arctan", 6) == 0) {
+        x += 6;
+        skipWhitespace();
+        if (*x++ != '(') { printf("Error: expected '(' after arctan\n"); return NAN; }
+        val = farctan(parseExpression());
+        if (*x++ != ')') { printf("Error: expected ')'\n"); return NAN; }
+    }
+
+    else if (strncmp(x, "sqrt", 4) == 0) {
         x += 4;
         skipWhitespace();
         if (*x++ != '(') { printf("Error: expected '(' after sqrt\n"); return NAN; }
@@ -132,7 +154,7 @@ double parseFactor() {
     x++; 
 
     val = fexp(val);
-}
+    }
     else if (strncmp(x, "pi", 2) == 0) {
         x += 2;
         val = 3.141592653589793;

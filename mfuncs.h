@@ -13,6 +13,9 @@ double flog(double x);  // base 10
 double fln(double x);  // natural log
 double fexp(double x);
 double fexp(double x);
+double farcsin(double x);
+double farccos(double x);
+double farctan(double x);
 
 // Additional functions
 double fpow(double base, double exponent);

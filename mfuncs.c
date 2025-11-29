@@ -66,11 +66,42 @@ double fnsqrt(double x) {
     return guess;
 }
 
-double flog(double x) { return log10(x); }
+double flog(double x) {
+    if (x <= 0.0) {
+        printf("Error: log undefined for non-positive values\n");
+        return -1.0;
+    }
 
-double fln(double x) { return log(x); }
+    double result = 0.0;
+    double term = (x - 1) / (x + 1);
+    double term_squared = term * term;
+    double current_term = term;
+    int n = 1;
 
-double fexp(double x) { return fexp(x); }
+    while (fabs(current_term) > 1e-15) {
+        result += current_term / n;
+        current_term *= term_squared;
+        n += 2;
+    }
+
+    return 2 * result;
+}
+
+double fln(double x) {
+    return flog(x) / 0.4342944819032518; // log_e(x) = log_10(x) / log_10(e)
+}
+
+double fexp(double x) { 
+    double sum = 1.0;
+    double term = 1.0;
+
+    for (int n = 1; n < 30; n++) {
+        term *= x / n;
+        sum += term;
+    }
+
+    return sum;
+}
 
 double fpow(double base, double exponent) {
 
@@ -95,3 +126,39 @@ double fabs(double x) {
     }
 }
 
+double farcsin(double x) {
+    if (x < -1.0 || x > 1.0) {
+        printf("Error: arcsin undefined for |x| > 1\n");
+        return 0.0;
+    }
+
+    double term = x;
+    double sum = term;
+
+    for (int n = 1; n < 15; n++) {
+        term *= (x * x * (2 * n - 1) * (2 * n - 1)) / (2 * n * (2 * n + 1));
+        sum += term;
+    }
+
+    return sum;
+}
+
+double farccos(double x) {
+    if (x < -1.0 || x > 1.0) {
+        printf("Error: arccos undefined for |x| > 1\n");
+        return 0.0;
+    }
+    return 1.5707963267948966 - farcsin(x); // pi/2 - arcsin(x)
+}
+
+double farctan(double x) {
+    double term = x;
+    double sum = term;
+
+    for (int n = 1; n < 15; n++) {
+        term *= -x * x;
+        sum += term / (2 * n + 1);
+    }
+
+    return sum;
+}

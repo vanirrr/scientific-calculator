@@ -1,6 +1,9 @@
 #include "mfuncs.h"
 #include <stdio.h>
 
+// External error handling functions from parser.c
+extern void set_error(const char *msg);
+
 double ffact(int n) {
     if (n <= 1) return 1;
     double result = 1;
@@ -53,8 +56,8 @@ double fcos(double x) {
 
 double ftan(double x) {
     double c = fcos(x);
-    if (c == 0) {
-        printf("Error: tan undefined\n");
+    if (c == 0 || (c < 1e-10 && c > -1e-10)) {
+        set_error("tan undefined at this value");
         return 0;
     }
     return fsin(x)/c;
@@ -63,7 +66,7 @@ double ftan(double x) {
 
 double fnsqrt(double x) {
     if (x < 0.0) {
-        printf("Error: sqrt of negative number\n");
+        set_error("sqrt of negative number");
         return 0.0;
     }
     if (x == 0.0) {
@@ -90,7 +93,7 @@ double fnsqrt(double x) {
 
 double fln(double x) {
     if (x <= 0.0) {
-        printf("Error: ln undefined for non-positive values\n");
+        set_error("ln undefined for non-positive values");
         return 0.0;
     }
     
@@ -117,7 +120,7 @@ double fln(double x) {
 
 double flog(double x) {
     if (x <= 0.0) {
-        printf("Error: log undefined for non-positive values\n");
+        set_error("log undefined for non-positive values");
         return 0.0;
     }
     
@@ -131,7 +134,7 @@ double flog(double x) {
 double fexp(double x) {
     // Handle special cases
     if (x > 100.0) {
-        printf("Warning: exp overflow\n");
+        set_error("exp overflow");
         return 1e100; // Large value
     }
     if (x < -100.0) {
@@ -156,7 +159,7 @@ double fpow(double base, double exponent) {
     // Handle special cases
     if (base == 0.0) {
         if (exponent < 0.0) {
-            printf("Error: division by zero (0 to negative power)\n");
+            set_error("0 to negative power (division by zero)");
             return 0.0;
         }
         return 0.0;
@@ -167,7 +170,7 @@ double fpow(double base, double exponent) {
     }
     
     if (base < 0.0 && exponent != (int)exponent) {
-        printf("Error: negative base with non-integer exponent\n");
+        set_error("Negative base with non-integer exponent");
         return 0.0;
     }
     
@@ -254,7 +257,7 @@ double fabs(double x) {
 
 double farcsin(double x) {
     if (x < -1.0 || x > 1.0) {
-        printf("Error: arcsin undefined for |x| > 1\n");
+        set_error("arcsin undefined for |x| > 1");
         return 0.0;
     }
     
@@ -284,7 +287,7 @@ double farcsin(double x) {
 
 double farccos(double x) {
     if (x < -1.0 || x > 1.0) {
-        printf("Error: arccos undefined for |x| > 1\n");
+        set_error("arccos undefined for |x| > 1");
         return 0.0;
     }
     return 1.5707963267948966 - farcsin(x); // pi/2 - arcsin(x)

@@ -3,6 +3,7 @@
 #include <math.h>
 #include <string.h>
 #include "tinyexpr.h"
+#include "graph.h"
 
 /*
  * Improved graphing widget:
@@ -266,14 +267,9 @@ static gboolean on_scroll(GtkWidget *widget, GdkEventScroll *event, gpointer dat
     return TRUE;
 }
 
-int main(int argc, char *argv[]) {
-    gtk_init(&argc, &argv);
-
-    GtkWidget *window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-    gtk_window_set_default_size(GTK_WINDOW(window), 800, 600);
-
+GtkWidget *create_graph_widget(GCallback back_callback, gpointer user_data) {
     GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
-    gtk_container_add(GTK_CONTAINER(window), vbox);
+    gtk_container_set_border_width(GTK_CONTAINER(vbox), 5);
 
     GtkWidget *entry = gtk_entry_new();
     gtk_entry_set_text(GTK_ENTRY(entry), function_text);
@@ -284,10 +280,24 @@ int main(int argc, char *argv[]) {
     gtk_widget_set_vexpand(drawing_area, TRUE);
     gtk_box_pack_start(GTK_BOX(vbox), drawing_area, TRUE, TRUE, 0);
 
+    /* Add Calculator button at the bottom */
+    GtkWidget *button_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    GtkWidget *back_button = gtk_button_new_with_label("Calculator");
+    gtk_widget_set_size_request(back_button, 120, 40);
+    gtk_widget_set_halign(back_button, GTK_ALIGN_START);
+    gtk_widget_set_name(back_button, "back-button");
+    
+    /* Add CSS class for styling */
+    GtkStyleContext *sc = gtk_widget_get_style_context(back_button);
+    gtk_style_context_add_class(sc, "back-button");
+    
+    g_signal_connect(back_button, "clicked", back_callback, user_data);
+    gtk_box_pack_start(GTK_BOX(button_box), back_button, FALSE, FALSE, 10);
+    gtk_box_pack_start(GTK_BOX(vbox), button_box, FALSE, FALSE, 5);
+
     /* Enable pointer and scroll events */
     gtk_widget_add_events(drawing_area, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK | GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK);
 
-    g_signal_connect(window, "destroy", G_CALLBACK(gtk_main_quit), NULL);
     g_signal_connect(drawing_area, "draw", G_CALLBACK(on_draw), NULL);
     g_signal_connect(entry, "activate", G_CALLBACK(on_function_enter), drawing_area);
     g_signal_connect(drawing_area, "button-press-event", G_CALLBACK(on_button_press), NULL);
@@ -295,7 +305,5 @@ int main(int argc, char *argv[]) {
     g_signal_connect(drawing_area, "motion-notify-event", G_CALLBACK(on_motion), NULL);
     g_signal_connect(drawing_area, "scroll-event", G_CALLBACK(on_scroll), NULL);
 
-    gtk_widget_show_all(window);
-    gtk_main();
-    return 0;
+    return vbox;
 }

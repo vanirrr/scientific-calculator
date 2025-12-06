@@ -1,5 +1,4 @@
 #include "mfuncs.h"
-#include <math.h>
 #include <stdio.h>
 
 double ffact(int n) {
@@ -11,8 +10,11 @@ double ffact(int n) {
 
 static double wrap_angle(double x) {
     const double PI2 = 6.283185307179586; // 2*pi
-    while (x > 3.141592653589793) x -= PI2;
-    while (x < -3.141592653589793) x += PI2;
+    const double PI = 3.141592653589793;
+    
+    // Normalize to [-pi, pi] for better convergence
+    while (x > PI) x -= PI2;
+    while (x < -PI) x += PI2;
     return x;
 }
 
@@ -20,20 +22,30 @@ double fsin(double x) {
     x = wrap_angle(x);
     double term = x;
     double sum = term;
-    for (int n = 1; n < 15; n++) {
-        term *= -x*x / ((2*n)*(2*n+1));
+    double x_squared = x * x;
+    
+    // Taylor series: sin(x) = x - x³/3! + x⁵/5! - x⁷/7! + ...
+    for (int n = 1; n < 20; n++) {
+        term *= -x_squared / ((2*n) * (2*n + 1));
         sum += term;
+        // Early exit if term becomes negligible
+        if (term < 1e-15 && term > -1e-15) break;
     }
     return sum;
 }
 
 double fcos(double x) {
     x = wrap_angle(x);
-    double term = 1;
+    double term = 1.0;
     double sum = term;
-    for (int n = 1; n < 15; n++) {
-        term *= -x*x / ((2*n-1)*(2*n));
+    double x_squared = x * x;
+    
+    // Taylor series: cos(x) = 1 - x²/2! + x⁴/4! - x⁶/6! + ...
+    for (int n = 1; n < 20; n++) {
+        term *= -x_squared / ((2*n - 1) * (2*n));
         sum += term;
+        // Early exit if term becomes negligible
+        if (term < 1e-15 && term > -1e-15) break;
     }
     return sum;
 }
@@ -51,16 +63,25 @@ double ftan(double x) {
 
 double fnsqrt(double x) {
     if (x < 0.0) {
-        return -1.0;
+        printf("Error: sqrt of negative number\n");
+        return 0.0;
     }
     if (x == 0.0) {
         return 0.0;
     }
+    if (x == 1.0) {
+        return 1.0;
+    }
 
+    // Newton's method: x_{n+1} = 0.5 * (x_n + a/x_n)
     double guess = x > 1.0 ? x : 1.0;
+    double prev_guess;
 
-    for (int i = 0; i < 20; i++) {
+    for (int i = 0; i < 50; i++) {
+        prev_guess = guess;
         guess = 0.5 * (guess + x / guess);
+        // Convergence check
+        if (guess == prev_guess) break;
     }
 
     return guess;
@@ -72,18 +93,26 @@ double fln(double x) {
         printf("Error: ln undefined for non-positive values\n");
         return 0.0;
     }
-
+    
+    if (x == 1.0) {
+        return 0.0;
+    }
+    
+    // Use series: ln(x) = 2 * sum((x-1)/(x+1))^(2n+1) / (2n+1)
+    // This converges better for values near 1
     double y = 0.0;
-    double term = (x - 1) / (x + 1);
+    double term = (x - 1.0) / (x + 1.0);
     double term_squared = term * term;
     double current_term = term;
 
-    for (int n = 1; n < 100; n += 2) {
+    for (int n = 1; n < 150; n += 2) {
         y += current_term / n;
         current_term *= term_squared;
+        // Early exit if term becomes negligible
+        if (current_term < 1e-15 && current_term > -1e-15) break;
     }
 
-    return 2 * y;
+    return 2.0 * y;
 }
 
 double flog(double x) {
@@ -91,34 +120,128 @@ double flog(double x) {
         printf("Error: log undefined for non-positive values\n");
         return 0.0;
     }
+    
+    if (x == 1.0) {
+        return 0.0;
+    }
+    
     return fln(x) / 2.302585092994046; // ln(10)
 }
 
-double fexp(double x) { 
+double fexp(double x) {
+    // Handle special cases
+    if (x > 100.0) {
+        printf("Warning: exp overflow\n");
+        return 1e100; // Large value
+    }
+    if (x < -100.0) {
+        return 0.0;
+    }
+    
+    // Taylor series: e^x = 1 + x + x²/2! + x³/3! + ...
     double sum = 1.0;
     double term = 1.0;
 
-    for (int n = 1; n < 30; n++) {
+    for (int n = 1; n < 50; n++) {
         term *= x / n;
         sum += term;
+        // Early exit if term becomes negligible
+        if (term < 1e-15 && term > -1e-15) break;
     }
 
     return sum;
 }
 
 double fpow(double base, double exponent) {
-
-    double x = base;
-
-    for (int i = 1 ; i < exponent ; i++) {
-        
-        x = x*x;
-    
+    // Handle special cases
+    if (base == 0.0) {
+        if (exponent < 0.0) {
+            printf("Error: division by zero (0 to negative power)\n");
+            return 0.0;
+        }
+        return 0.0;
     }
-
-    return x;
-
+    
+    if (exponent == 0.0) {
+        return 1.0;
+    }
+    
+    if (base < 0.0 && exponent != (int)exponent) {
+        printf("Error: negative base with non-integer exponent\n");
+        return 0.0;
+    }
+    
+    // Handle negative exponents: base^(-n) = 1/(base^n)
+    double abs_exponent = exponent;
+    int negative_exp = 0;
+    if (exponent < 0.0) {
+        abs_exponent = -exponent;
+        negative_exp = 1;
+    }
+    
+    // Handle integer exponents efficiently
+    if (abs_exponent == (int)abs_exponent) {
+        int int_exp = (int)abs_exponent;
+        double result = 1.0;
+        double current_base = base < 0.0 ? -base : base;
+        
+        // Binary exponentiation for efficiency
+        while (int_exp > 0) {
+            if (int_exp % 2 == 1) {
+                result *= current_base;
+            }
+            current_base *= current_base;
+            int_exp /= 2;
+        }
+        
+        // Apply sign if base is negative and exponent is odd
+        if (base < 0.0 && ((int)(exponent) % 2 == 1)) {
+            result = -result;
+        }
+        
+        if (negative_exp) {
+            return 1.0 / result;
+        }
+        return result;
+    }
+    
+    // Handle fractional exponents using logarithm and exponential
+    // base^exponent = e^(exponent * ln(base))
+    double abs_base = base < 0.0 ? -base : base;
+    
+    // Compute ln(abs_base)
+    double ln_base = 0.0;
+    double y = 0.0;
+    double term = (abs_base - 1.0) / (abs_base + 1.0);
+    double term_squared = term * term;
+    double current_term = term;
+    
+    for (int n = 1; n < 100; n += 2) {
+        y += current_term / n;
+        current_term *= term_squared;
+    }
+    ln_base = 2.0 * y;
+    
+    // Compute e^(exponent * ln_base)
+    double exponent_times_ln = exponent * ln_base;
+    double sum = 1.0;
+    double exp_term = 1.0;
+    
+    for (int n = 1; n < 30; n++) {
+        exp_term *= exponent_times_ln / n;
+        sum += exp_term;
+    }
+    
+    if (negative_exp) {
+        return 1.0 / sum;
+    }
+    return sum;
 }
+
+double fsq(double x) {
+    return x * x;
+}
+
 
 double fabs(double x) {
     if (x < 0) {
@@ -134,13 +257,26 @@ double farcsin(double x) {
         printf("Error: arcsin undefined for |x| > 1\n");
         return 0.0;
     }
+    
+    if (x == 0.0) {
+        return 0.0;
+    }
+    if (x == 1.0) {
+        return 1.5707963267948966; // pi/2
+    }
+    if (x == -1.0) {
+        return -1.5707963267948966; // -pi/2
+    }
 
+    // Use Taylor series: arcsin(x) = x + x³/6 + 3x⁵/40 + ...
     double term = x;
     double sum = term;
+    double x_squared = x * x;
 
-    for (int n = 1; n < 15; n++) {
-        term *= (x * x * (2 * n - 1) * (2 * n - 1)) / (2 * n * (2 * n + 1));
+    for (int n = 1; n < 30; n++) {
+        term *= (x_squared * (2.0 * n - 1.0) * (2.0 * n - 1.0)) / (2.0 * n * (2.0 * n + 1.0));
         sum += term;
+        if (term < 1e-15 && term > -1e-15) break;
     }
 
     return sum;
@@ -155,12 +291,27 @@ double farccos(double x) {
 }
 
 double farctan(double x) {
+    if (x == 0.0) {
+        return 0.0;
+    }
+    
+    // For |x| > 1, use: arctan(x) = pi/2 - arctan(1/x) with appropriate sign
+    if (x > 1.0) {
+        return 1.5707963267948966 - farctan(1.0 / x);
+    }
+    if (x < -1.0) {
+        return -1.5707963267948966 - farctan(1.0 / x);
+    }
+    
+    // Taylor series for |x| <= 1: arctan(x) = x - x³/3 + x⁵/5 - x⁷/7 + ...
     double term = x;
     double sum = term;
+    double x_squared = x * x;
 
-    for (int n = 1; n < 15; n++) {
-        term *= -x * x;
-        sum += term / (2 * n + 1);
+    for (int n = 1; n < 30; n++) {
+        term *= -x_squared;
+        sum += term / (2.0 * n + 1.0);
+        if (term < 1e-15 && term > -1e-15) break;
     }
 
     return sum;

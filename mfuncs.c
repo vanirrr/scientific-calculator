@@ -43,7 +43,7 @@ double fcos(double x) {
     double sum = term;
     double x_squared = x * x;
     
-    // Taylor series: cos(x) = 1 - x²/2! + x⁴/4! - x⁶/6! + ...
+    // Taylor series
     for (int n = 1; n < 20; n++) {
         term *= -x_squared / ((2*n - 1) * (2*n));
         sum += term;
@@ -102,7 +102,6 @@ double fln(double x) {
     }
     
     // Use series: ln(x) = 2 * sum((x-1)/(x+1))^(2n+1) / (2n+1)
-    // This converges better for values near 1
     double y = 0.0;
     double term = (x - 1.0) / (x + 1.0);
     double term_squared = term * term;
@@ -111,7 +110,7 @@ double fln(double x) {
     for (int n = 1; n < 150; n += 2) {
         y += current_term / n;
         current_term *= term_squared;
-        // Early exit if term becomes negligible
+        // Early exit
         if (current_term < 1e-15 && current_term > -1e-15) break;
     }
 

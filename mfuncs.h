@@ -1,7 +1,7 @@
 #ifndef MFUNCS_H
 #define MFUNCS_H
 
-#include <math.h>
+
 
 // Basic functions
 double ffact(int x);
@@ -15,9 +15,6 @@ double fexp(double x);
 double farcsin(double x);
 double farccos(double x);
 double farctan(double x);
-double fsq(double x);
-
-// Additional functions
 double fpow(double base, double exponent);
 
 

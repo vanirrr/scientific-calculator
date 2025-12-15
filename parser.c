@@ -9,6 +9,17 @@
 char *x;
 static char error_message[256] = {0};
 
+/* Saved state for error recovery and ANS support (global so parser can access ANS)
+ * These are used by the GTK UI when enabled but exist even in non-GTK builds.
+ */
+static char *saved_input = NULL;        /* saved input before evaluation (for recovery) */
+static int last_eval_error = 0;         /* set when last evaluation produced an error */
+static char *last_result_str = NULL;    /* textual result of last successful evaluation */
+static double ANS = 0.0;                /* numeric value of last answer */
+static int last_was_result_displayed = 0; /* true when display currently shows the last result string */
+
+// Declaration of parser functions
+
 double parseExpression();
 double parseProduct();
 double parsePower();
@@ -16,6 +27,8 @@ double parseFactor();
 double parseNumber();
 
 void skipWhitespace();
+
+// Error handling (linking with interface and parser too)
 
 void set_error(const char *msg) {
     strncpy(error_message, msg, sizeof(error_message) - 1);
@@ -30,13 +43,17 @@ void clear_error() {
     error_message[0] = '\0';
 }
 
+// Skipping whitepaces to handle user input
+
 void skipWhitespace()
 {
     while (*x == ' ' || *x == '\t')
         ++x;
 }
 
-double parseExpression()
+// ** Full parser logic, using recursive descent algorithm ** //
+
+double parseExpression() // main expression parser
 {
     skipWhitespace();
     double value = parseProduct();
@@ -45,13 +62,13 @@ double parseExpression()
     {
         char op = *x++;
         double next = parseProduct();
-        value = (op == '+') ? value + next : value - next;
+        value = (op == '+') ? value + next : value - next; // algebric terms (handling + and -)
         skipWhitespace();
     }
     return value;
 }
 
-double parseProduct()
+double parseProduct() // product parser for * and / to act as variables for parseExpression
 {
     skipWhitespace();
     double value = parsePower();
@@ -60,7 +77,7 @@ double parseProduct()
     {
         char op = *x++;
         double next = parsePower();
-        if (op == '*')
+        if (op == '*') // handling multiplication
         {
             value *= next;
         }
@@ -78,7 +95,7 @@ double parseProduct()
     return value;
 }
 
-double parsePower()
+double parsePower() // parsing powers and exponents to act as variables for parseProduct
 {
     skipWhitespace();
     double base = parseFactor();
@@ -92,7 +109,7 @@ double parsePower()
     return base;
 }
 
-double parseFactor()
+double parseFactor() // parser for factors and mathetmatical functions to act as variables for parsePower
 {
     skipWhitespace();
 
@@ -106,6 +123,10 @@ double parseFactor()
         ++x;
         return -parseFactor();
     }
+
+    // initializing val with 0 then editing it to fit the needs
+    
+    // handling parsing for all math functions using strncmp and skipping whitespace and handling parantheses issues
 
     double val = 0.0;
 
@@ -294,6 +315,11 @@ double parseFactor()
         x += 2;
         val = 3.141592653589793;
     }
+    else if (strncmp(x, "ANS", 3) == 0)
+    {
+        x += 3;
+        val = ANS;
+    }
     else if (isdigit(*x))
     {
         val = parseNumber();
@@ -332,7 +358,7 @@ double parseFactor()
     return val;
 }
 
-double parseNumber()
+double parseNumber() // parsing number and handling decimal place and point
 {
     double number = 0.0;
     int decimalFound = 0;
@@ -360,7 +386,8 @@ double parseNumber()
     return number;
 }
 
-char *parse_and_format_result(const char *expr)
+
+char *parse_and_format_result(const char *expr) // main parser wrapper for the
 {
     // Clear any previous errors
     clear_error();
@@ -407,8 +434,8 @@ char *parse_and_format_result(const char *expr)
 }
 
 // ============================================================================
+
 // GTK CALCULATOR - Enhanced version with keyboard input support
-// ============================================================================
 #ifdef HAVE_GTK
 
 #include <gtk/gtk.h>
@@ -419,6 +446,7 @@ static GtkWidget *graph_view = NULL;
 static GtkWidget *main_container = NULL;
 
 static gboolean is_fullscreen = FALSE;
+
 
 static void crossfade_views(GtkWidget *from, GtkWidget *to) {
     // Simple fade: hide one, show the other with opacity animation
@@ -455,15 +483,38 @@ static void append_text(GtkEntryBuffer *buf, const char *txt)
 static void evaluate_expression(GtkEntryBuffer *buf)
 {
     const char *expr = gtk_entry_buffer_get_text(buf);
+
+    /* Save the current input so we can restore it after an error */
+    if (saved_input) g_free(saved_input);
+    saved_input = g_strdup(expr);
+
+    /* Clear previous parser error and evaluate */
+    clear_error();
     char *res = parse_and_format_result(expr);
-    if (res)
-    {
-        gtk_entry_buffer_set_text(buf, res, -1);
-        free(res);
+    const char *err = get_error();
+    if (err) {
+        /* Parser-reported error: show the error message */
+        gtk_entry_buffer_set_text(buf, err, -1);
+        last_eval_error = 1;
+        last_was_result_displayed = 0;
+        if (res) free(res);
+        return;
     }
-    else
-    {
+
+    if (res) {
+        /* Successful evaluation: show result, store ANS */
+        gtk_entry_buffer_set_text(buf, res, -1);
+        if (last_result_str) g_free(last_result_str);
+        last_result_str = g_strdup(res);
+        ANS = strtod(res, NULL);
+        last_eval_error = 0;
+        last_was_result_displayed = 1;
+        free(res);
+    } else {
+        /* Unknown error (e.g., trailing junk or NaN) */
         gtk_entry_buffer_set_text(buf, "ERROR", -1);
+        last_eval_error = 1;
+        last_was_result_displayed = 0;
     }
 }
 
@@ -480,7 +531,14 @@ static void on_button_click(GtkWidget *button, gpointer user_data)
     }
     else if (g_strcmp0(label, "CLR") == 0)
     {
-        gtk_entry_buffer_set_text(buf, "", -1);
+            /* If last evaluation produced an error, restore the saved input for editing;
+             * otherwise clear the buffer as normal. */
+            if (last_eval_error && saved_input) {
+                gtk_entry_buffer_set_text(buf, saved_input, -1);
+                last_eval_error = 0;
+            } else {
+                gtk_entry_buffer_set_text(buf, "", -1);
+            }
     }
     else if (g_strcmp0(label, "⌫") == 0)
     {
@@ -523,6 +581,70 @@ static void on_button_click(GtkWidget *button, gpointer user_data)
 
     else
     {
+        /* If the display currently shows the last result, and the user starts a new
+         * operation, treat the previous result as the variable ANS instead of
+         * appending to the numeric string (so 12 then sin() becomes sin(ANS)). */
+        const char *current = gtk_entry_buffer_get_text(buf);
+        if (last_was_result_displayed && last_result_str && current && strcmp(current, last_result_str) == 0) {
+            /* Function wrappers that should become func(ANS) */
+            if (g_strcmp0(label, "sin") == 0) {
+                gtk_entry_buffer_set_text(buf, "sin(ANS)", -1);
+                last_was_result_displayed = 0;
+                return;
+            }
+            if (g_strcmp0(label, "cos") == 0) {
+                gtk_entry_buffer_set_text(buf, "cos(ANS)", -1);
+                last_was_result_displayed = 0;
+                return;
+            }
+            if (g_strcmp0(label, "tan") == 0) {
+                gtk_entry_buffer_set_text(buf, "tan(ANS)", -1);
+                last_was_result_displayed = 0;
+                return;
+            }
+            if (g_strcmp0(label, "sin⁻¹") == 0) {
+                gtk_entry_buffer_set_text(buf, "arcsin(ANS)", -1);
+                last_was_result_displayed = 0;
+                return;
+            }
+            if (g_strcmp0(label, "cos⁻¹") == 0) {
+                gtk_entry_buffer_set_text(buf, "arccos(ANS)", -1);
+                last_was_result_displayed = 0;
+                return;
+            }
+            if (g_strcmp0(label, "tan⁻¹") == 0) {
+                gtk_entry_buffer_set_text(buf, "arctan(ANS)", -1);
+                last_was_result_displayed = 0;
+                return;
+            }
+            if (g_strcmp0(label, "ln") == 0) { gtk_entry_buffer_set_text(buf, "ln(ANS)", -1); last_was_result_displayed = 0; return; }
+            if (g_strcmp0(label, "log") == 0) { gtk_entry_buffer_set_text(buf, "log(ANS)", -1); last_was_result_displayed = 0; return; }
+            if (g_strcmp0(label, "√") == 0) { gtk_entry_buffer_set_text(buf, "sqrt(ANS)", -1); last_was_result_displayed = 0; return; }
+            if (g_strcmp0(label, "exp") == 0) { gtk_entry_buffer_set_text(buf, "exp(ANS)", -1); last_was_result_displayed = 0; return; }
+            if (g_strcmp0(label, "x²") == 0) { gtk_entry_buffer_set_text(buf, "ANS^2", -1); last_was_result_displayed = 0; return; }
+            if (g_strcmp0(label, "xʸ") == 0) { gtk_entry_buffer_set_text(buf, "ANS^", -1); last_was_result_displayed = 0; return; }
+            if (g_strcmp0(label, "x!") == 0) { gtk_entry_buffer_set_text(buf, "ANS!", -1); last_was_result_displayed = 0; return; }
+            if (g_strcmp0(label, "π") == 0) { gtk_entry_buffer_set_text(buf, "pi", -1); last_was_result_displayed = 0; return; }
+            if (g_strcmp0(label, "e") == 0) { gtk_entry_buffer_set_text(buf, "exp(1)", -1); last_was_result_displayed = 0; return; }
+
+            /* Operators: make expression start with ANS<op> */
+            if (g_strcmp0(label, "+") == 0 || g_strcmp0(label, "-") == 0 || g_strcmp0(label, "*") == 0 || g_strcmp0(label, "/") == 0 || g_strcmp0(label, "^") == 0) {
+                char *s = g_strdup_printf("ANS%s", label);
+                gtk_entry_buffer_set_text(buf, s, -1);
+                g_free(s);
+                last_was_result_displayed = 0;
+                return;
+            }
+
+            /* If user starts typing digits, start a fresh buffer */
+            if ((label[0] >= '0' && label[0] <= '9') || g_strcmp0(label, ".") == 0) {
+                gtk_entry_buffer_set_text(buf, label, -1);
+                last_was_result_displayed = 0;
+                return;
+            }
+            /* fallback: fall through to normal append behavior */
+        }
+
         if (g_strcmp0(label, "sin⁻¹") == 0)
         {
             append_text(buf, "arcsin(");
@@ -608,7 +730,12 @@ static gboolean on_key_press(GtkWidget *widget, GdkEventKey *event, gpointer use
     // Handle Escape key to clear
     if (event->keyval == GDK_KEY_Escape)
     {
-        gtk_entry_buffer_set_text(buf, "", -1);
+        if (last_eval_error && saved_input) {
+            gtk_entry_buffer_set_text(buf, saved_input, -1);
+            last_eval_error = 0;
+        } else {
+            gtk_entry_buffer_set_text(buf, "", -1);
+        }
         return TRUE;
     }
     
